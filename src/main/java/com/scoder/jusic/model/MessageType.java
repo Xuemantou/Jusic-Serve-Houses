@@ -33,7 +33,8 @@ public enum MessageType {
     EDIT_HOUSE("EDIT_HOUSE"),
     HOUSE_INFO("HOUSE_INFO"),
     HOUSE_DESTROYED("HOUSE_DESTROYED"),
-    DEFAULT_PLAYLIST("DEFAULT_PLAYLIST");
+    DEFAULT_PLAYLIST("DEFAULT_PLAYLIST"),
+    DEFAULT_PLAYLIST_INFO("DEFAULT_PLAYLIST_INFO");
 
     MessageType(String type) {
         this.type = type;

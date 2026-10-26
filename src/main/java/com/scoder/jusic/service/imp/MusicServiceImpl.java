@@ -2726,4 +2726,34 @@ public class MusicServiceImpl implements MusicService {
         return musicDefaultRepository.size(houseId);
     }
 
+    @Override
+    public Map<String, Object> defaultPlaylistInfo(String houseId) {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("size", musicDefaultRepository.size(houseId));
+        List<Map<String, Object>> sources = new ArrayList<>();
+        for (String source : musicDefaultRepository.sources(houseId)) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("source", source);
+            item.put("count", musicDefaultRepository.sourceMembers(houseId, source).size());
+            sources.add(item);
+        }
+        info.put("sources", sources);
+        info.put("manualCount", musicDefaultRepository.manualMembers(houseId).size());
+        info.put("cycleRemaining", musicDefaultRepository.cycleSize(houseId));
+        info.put("lastSync", musicDefaultRepository.getLastSync(houseId));
+        info.put("lastError", musicDefaultRepository.getLastError(houseId));
+        return info;
+    }
+
+    @Override
+    public Integer removeDefaultPlaylistSource(String houseId, String source) {
+        if (source == null || source.trim().isEmpty()) {
+            return 0;
+        }
+        musicDefaultRepository.removeSource(houseId, source.trim());
+        int[] diff = this.reconcileDefaultPlaylist(houseId, true);
+        log.info("移除默认歌单同步源: house={}, source={}, 移除 {} 首", houseId, source, diff[1]);
+        return diff[1];
+    }
+
 }

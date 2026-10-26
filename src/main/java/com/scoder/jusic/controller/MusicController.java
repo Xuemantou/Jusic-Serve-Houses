@@ -598,6 +598,66 @@ public class MusicController {
         }
     }
 
+    @MessageMapping("/music/defaultPlaylistInfo")
+    public void defaultPlaylistInfo(StompHeaderAccessor accessor) {
+        String sessionId = accessor.getHeader("simpSessionId").toString();
+        String houseId = (String)accessor.getSessionAttributes().get("houseId");
+        String role = sessionService.getRole(sessionId,houseId);
+        if (!roles.contains(role)) {
+            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "你没有权限"),houseId);
+        } else {
+            this.sendDefaultPlaylistInfo(sessionId, houseId);
+        }
+    }
+
+    @MessageMapping("/music/syncDefaultPlaylist")
+    public void syncDefaultPlaylist(StompHeaderAccessor accessor) {
+        String sessionId = accessor.getHeader("simpSessionId").toString();
+        String houseId = (String)accessor.getSessionAttributes().get("houseId");
+        String role = sessionService.getRole(sessionId,houseId);
+        if (!roles.contains(role)) {
+            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "你没有权限"),houseId);
+            return;
+        }
+        if (!this.hasDefaultPlaylistSource(houseId)) {
+            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "还没有配置同步源，请先添加歌单"),houseId);
+            return;
+        }
+        int[] diff = musicService.syncDefaultPlaylist(houseId);
+        sessionService.send(sessionId, MessageType.NOTICE, Response.success((Object) null,
+                "同步完成：新增 " + diff[0] + " 首，移除 " + diff[1] + " 首"),houseId);
+        this.sendDefaultPlaylistInfo(sessionId, houseId);
+    }
+
+    @MessageMapping("/music/removeDefaultPlaylistSource")
+    public void removeDefaultPlaylistSource(SongList songList, StompHeaderAccessor accessor) {
+        String sessionId = accessor.getHeader("simpSessionId").toString();
+        String houseId = (String)accessor.getSessionAttributes().get("houseId");
+        String role = sessionService.getRole(sessionId,houseId);
+        if (!roles.contains(role)) {
+            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "你没有权限"),houseId);
+            return;
+        }
+        if (songList == null || songList.getId() == null || "".equals(songList.getId().trim())) {
+            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "同步源不能为空"),houseId);
+            return;
+        }
+        Integer removed = musicService.removeDefaultPlaylistSource(houseId, songList.getId());
+        sessionService.send(sessionId, MessageType.NOTICE, Response.success((Object) null,
+                "已取消同步该歌单" + (removed != null && removed > 0 ? "，移除 " + removed + " 首" : "")),houseId);
+        this.sendDefaultPlaylistInfo(sessionId, houseId);
+    }
+
+    private void sendDefaultPlaylistInfo(String sessionId, String houseId) {
+        sessionService.send(sessionId, MessageType.DEFAULT_PLAYLIST_INFO,
+                Response.success((Object) musicService.defaultPlaylistInfo(houseId), "默认歌单同步信息"), houseId);
+    }
+
+    private boolean hasDefaultPlaylistSource(String houseId) {
+        Object sources = musicService.defaultPlaylistInfo(houseId).get("sources");
+        return sources instanceof List && !((List<?>) sources).isEmpty();
+    }
+
     @MessageMapping("/music/search")
     public void search(Music music, HulkPage hulkPage, StompHeaderAccessor accessor) {
         String sessionId = accessor.getHeader("simpSessionId").toString();

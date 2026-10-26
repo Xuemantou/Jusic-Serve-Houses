@@ -172,6 +172,19 @@ public interface MusicService {
      */
     int[] syncDefaultPlaylist(String houseId);
 
+    /**
+     * 默认歌单管理面板用的结构化信息：成员数、同步源及各自曲目数、
+     * 手动单曲数、本轮剩余待播、上次同步时间/错误。
+     */
+    java.util.Map<String, Object> defaultPlaylistInfo(String houseId);
+
+    /**
+     * 取消一个同步源，并把它贡献的歌曲从默认歌单里移除。
+     *
+     * @return 移除的歌曲数
+     */
+    Integer removeDefaultPlaylistSource(String houseId, String source);
+
     Long playlistSize(String houseId);
 
     void updateMusicUrl(Music result);
