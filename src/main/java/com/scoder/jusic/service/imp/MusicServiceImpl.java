@@ -43,6 +43,10 @@ public class MusicServiceImpl implements MusicService {
      * 同一失效状态的最小告警间隔：1 小时
      */
     private static final long TRIAL_WARN_INTERVAL = 3600_000L;
+    /**
+     * 默认歌单一次推送最多尝试取几首（含被隔离/已删除的残留）
+     */
+    private static final int MAX_DEFAULT_PICK_ATTEMPTS = 8;
 
     @Autowired
     private JusicProperties jusicProperties;
@@ -101,6 +105,8 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public Music musicSwitch(String houseId) {
         Music result = musicPlayingRepository.getPlaying(houseId);
+        // 重建一轮时用它避免「刚播完又第一个播」
+        String lastPlayedId = result == null ? null : result.getId();
         Boolean musicCircle = configRepository.getMusicCircleModel(houseId);
         Boolean listCircle = configRepository.getListCircleModel(houseId);
         if(musicCircle != null && musicCircle && result != null){
@@ -118,29 +124,8 @@ public class MusicServiceImpl implements MusicService {
                 if(musicDefaultRepository.size(houseId) == 0){
                     defaultPlayListHouse = "";
                 }
-                String keyword = musicDefaultRepository.randomMember(defaultPlayListHouse);
-                log.info("选歌列表为空, 已从默认列表中随机选择一首: {}", keyword);
-                if(keyword.endsWith("___qq")){
-                    result = this.getQQMusicById(keyword.substring(0,keyword.length()-5),null);
-                }else{
-                    result = this.getWYMusicById(keyword,null);
-                }
-                int failCount = 0;
-                while(failCount++ < 8 && result == null || "".equals(result.getUrl())){
-                    musicDefaultRepository.remove(keyword,defaultPlayListHouse);
-                    log.info("该歌曲url为空:{}", keyword);
-                    if(musicDefaultRepository.size(houseId) == 0){
-                        defaultPlayListHouse = "";
-                    }
-                    keyword = musicDefaultRepository.randomMember(defaultPlayListHouse);
-                    log.info("选歌列表为空, 已从默认列表中随机选择一首: {}", keyword);
-                    if(keyword.endsWith("___qq")){
-                        result = this.getQQMusicById(keyword.substring(0,keyword.length()-5),null);
-                    }else{
-                        result = this.getWYMusicById(keyword,null);
-                    }
-                }
-                if(result == null || "".equals(result.getUrl())){
+                result = this.nextFromDefaultPlayList(defaultPlayListHouse, lastPlayedId);
+                if(result == null){
                     // 原实现在这里兜底到李志歌单（lizhimusic.json 里的直链，不依赖任何音乐平台 API，
                     // 所以总能播出声音）。该歌单已随「禁歌」音源一并移除，这里改为放弃本轮：
                     // 返回 null 让调用方跳过这次推送，而不是硬推一首放不出声的歌。
@@ -172,10 +157,80 @@ public class MusicServiceImpl implements MusicService {
             }
             result = listFirst;
         }
+        if (result == null) {
+            return null;
+        }
         updateMusicUrl(result);
 //        musicPlayingRepository.keepTheOne(houseId);
 
         return result;
+    }
+
+    /**
+     * 默认歌单选歌：一轮之内每首只播一次。
+     *
+     * 顺序来自 Redis ZSET（本轮剩余待播），轮空后按当前成员重新洗牌；
+     * 取不到播放地址的歌只做短期隔离（markBad），绝不从歌单里删除——
+     * 房间歌单不会自动重建，删掉就真的再也播不到了。
+     */
+    private Music nextFromDefaultPlayList(String houseId, String lastPlayedId) {
+        for (int attempt = 0; attempt < MAX_DEFAULT_PICK_ATTEMPTS; attempt++) {
+            String keyword = this.nextDefaultKeyword(houseId, lastPlayedId);
+            if (keyword == null) {
+                return null;
+            }
+            Music music = this.getDefaultMusic(keyword);
+            if (music != null && music.getUrl() != null && !"".equals(music.getUrl())) {
+                log.info("选歌列表为空, 已从默认列表中随机选择一首: {}", keyword);
+                return music;
+            }
+            log.info("该歌曲url为空:{}", keyword);
+            musicDefaultRepository.markBad(keyword, houseId);
+        }
+        return null;
+    }
+
+    /**
+     * 从本轮待播里取出下一个可用的 keyword。
+     * 跳过两类残留：已从歌单删除的、仍在隔离期内的。
+     */
+    private String nextDefaultKeyword(String houseId, String lastPlayedId) {
+        Long size = musicDefaultRepository.size(houseId);
+        if (size == null || size == 0) {
+            return null;
+        }
+        // 最坏情况是整轮都是残留，弹完一轮再重建一轮
+        long limit = size * 2 + 4;
+        for (long i = 0; i < limit; i++) {
+            String id = musicDefaultRepository.cyclePop(houseId);
+            if (id == null) {
+                musicDefaultRepository.cycleRefill(houseId, lastPlayedId);
+                id = musicDefaultRepository.cyclePop(houseId);
+                if (id == null) {
+                    return null;
+                }
+            }
+            if (!musicDefaultRepository.contains(id, houseId)) {
+                continue;
+            }
+            if (musicDefaultRepository.isBad(id, houseId)) {
+                continue;
+            }
+            return id;
+        }
+        return null;
+    }
+
+    private Music getDefaultMusic(String keyword) {
+        try {
+            if (keyword.endsWith("___qq")) {
+                return this.getQQMusicById(keyword.substring(0, keyword.length() - 5), null);
+            }
+            return this.getWYMusicById(keyword, null);
+        } catch (Exception e) {
+            log.error("默认歌单取歌异常: {}, Exception: [{}]", keyword, e.getMessage());
+            return null;
+        }
     }
 
     @Override

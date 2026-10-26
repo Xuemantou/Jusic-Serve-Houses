@@ -161,6 +161,11 @@ public class JusicProperties {
     private Integer playlistSize = 3;
     private Integer foreverlistSize = 33;
     private Boolean listCircleModel = false;
+    /**
+     * 默认歌单里取不到播放地址的曲子先隔离多久再重试（毫秒），默认 6 小时。
+     * 隔离期内本轮/后续选歌会跳过它，避免一首坏歌把每一轮都卡住；到期后自动重试。
+     */
+    private Long quarantineTime = 21600000L;
 
     private String qqUin = "1040927107";
     private String qqMusicKey = "";//需要会员,qqmusic_key可以从Cookie中/客户端的请求体中（comm.authst）获取
@@ -202,6 +207,15 @@ public class JusicProperties {
          * 这里存放的全部是 keyword，需要处理一下，拿到 Music info 再存到点歌列表
          */
         private String defaultSet = "jusic_default";
+        /**
+         * 本轮还没播过的默认歌单曲目（ZSET，score 为随机数）。
+         * 一轮之内每首只出现一次；轮空了再按当前成员重新洗牌。
+         */
+        private String defaultCycle = "jusic_default_cycle";
+        /**
+         * 默认歌单里暂时取不到播放地址的曲目（ZSET，score 为重试时间戳）。
+         */
+        private String defaultBad = "jusic_default_bad";
         /**
          * 点歌列表，存放 {@link com.scoder.jusic.model.Music} 对象
          */
@@ -295,6 +309,14 @@ public class JusicProperties {
 
         public String getDefaultSet() {
             return this.defaultSet + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultCycle() {
+            return this.defaultCycle + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultBad() {
+            return this.defaultBad + "_" + jusicEnvironment.getServerPort()+"_";
         }
 
         public String getPickList() {
