@@ -2582,49 +2582,56 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public boolean clearDefaultPlayList(String houseId) {
-        musicDefaultRepository.destroy(houseId);
+        musicDefaultRepository.destroyAll(houseId);
         return true;
     }
 
+    /**
+     * 往默认歌单里加东西，同时把「来源」记下来，供定时同步用。
+     *
+     * - 传歌单 id：登记同步源，并保存这个源本次拉到的曲目快照
+     * - 传 *歌曲id：作为管理员手动单曲，单独存一份，同步时永不删除
+     *
+     * @return 本次真正新加入歌单的曲目数
+     */
     @Override
     public Integer addDefaultPlayList(String houseId, String[] playlistIds, String source) {
-        if("wy".equals(source)){
-            Integer count = 0;
-            for(String id : playlistIds){
-                if(id != null && id.startsWith("*")){
-                    count++;
-                    String[] songId = new String[1];
-                    songId[0] = id.substring(1);
-                    musicDefaultRepository.add(songId,houseId);
-                }else{
-                    String[] list = this.searchWYGD(id);
-                    if(list != null && list.length > 0){
-                        musicDefaultRepository.add(list,houseId);
-                        count += list.length;
-                    }
-                }
-            }
-            return count;
-        }else if("qq".equals(source)){
-            Integer count = 0;
-            for(String id : playlistIds){
-                if(id != null && id.startsWith("*")){
-                    count++;
-                    String[] songId = new String[1];
-                    songId[0] = id.substring(1)+"___qq";
-                    musicDefaultRepository.add(songId,houseId);
-                }else{
-                    String[] list = this.searchQQGD(id);
-                    if(list != null && list.length > 0){
-                        musicDefaultRepository.add(list,houseId);
-                        count += list.length;
-                    }
-                }
-            }
-            return count;
-        }else{
+        if (playlistIds == null || (!"wy".equals(source) && !"qq".equals(source))) {
             return null;
         }
+        int count = 0;
+        for (String raw : playlistIds) {
+            if (raw == null || raw.trim().isEmpty()) {
+                continue;
+            }
+            String id = raw.trim();
+            if (id.startsWith("*")) {
+                String songId = id.substring(1).trim();
+                if (songId.isEmpty()) {
+                    continue;
+                }
+                if ("qq".equals(source) && !songId.endsWith("___qq")) {
+                    songId += "___qq";
+                }
+                String[] one = new String[]{songId};
+                musicDefaultRepository.addManual(one, houseId);
+                Long added = musicDefaultRepository.add(one, houseId);
+                count += added == null ? 0 : added.intValue();
+            } else {
+                String[] list = "qq".equals(source) ? this.searchQQGD(id) : this.searchWYGD(id);
+                if (list == null) {
+                    // 拉取失败时不登记源，避免同步任务把失败当成「歌单被清空」
+                    log.warn("默认歌单拉取失败, 暂不登记该同步源: {}", id);
+                    continue;
+                }
+                String src = source + ":" + id;
+                musicDefaultRepository.replaceSourceMembers(houseId, src, list);
+                musicDefaultRepository.addSource(houseId, src);
+                Long added = musicDefaultRepository.add(list, houseId);
+                count += added == null ? 0 : added.intValue();
+            }
+        }
+        return count;
     }
 
     @Override

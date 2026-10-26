@@ -43,6 +43,22 @@ public class MusicDefaultRepositoryImpl implements MusicDefaultRepository {
         return redisKeys.getDefaultBad() + "_" + houseId;
     }
 
+    private String sourcesKey(String houseId) {
+        return redisKeys.getDefaultSources() + "_" + houseId;
+    }
+
+    private String sourceSetKey(String houseId, String source) {
+        return redisKeys.getDefaultSourceSet() + "_" + houseId + "_" + source;
+    }
+
+    private String manualKey(String houseId) {
+        return redisKeys.getDefaultManual() + "_" + houseId;
+    }
+
+    private String metaKey(String houseId) {
+        return redisKeys.getDefaultMeta() + "_" + houseId;
+    }
+
     @Override
     public Boolean destroy(String houseId) {
         redisTemplate.delete(setKey(houseId));
@@ -127,6 +143,76 @@ public class MusicDefaultRepositoryImpl implements MusicDefaultRepository {
     public boolean isBad(String id, String houseId) {
         Double retryAt = redisTemplate.opsForZSet().score(badKey(houseId), id);
         return retryAt != null && retryAt > System.currentTimeMillis();
+    }
+
+    @Override
+    public Set<String> sources(String houseId) {
+        Set sources = redisTemplate.opsForSet().members(sourcesKey(houseId));
+        return sources == null ? new HashSet<>() : (Set<String>) sources;
+    }
+
+    @Override
+    public void addSource(String houseId, String source) {
+        redisTemplate.opsForSet().add(sourcesKey(houseId), source);
+    }
+
+    @Override
+    public void removeSource(String houseId, String source) {
+        redisTemplate.opsForSet().remove(sourcesKey(houseId), source);
+        redisTemplate.delete(sourceSetKey(houseId, source));
+        redisTemplate.opsForHash().delete(metaKey(houseId), syncedFlag(source));
+    }
+
+    @Override
+    public Set<String> sourceMembers(String houseId, String source) {
+        Set members = redisTemplate.opsForSet().members(sourceSetKey(houseId, source));
+        return members == null ? new HashSet<>() : (Set<String>) members;
+    }
+
+    @Override
+    public boolean hasSourceMembers(String houseId, String source) {
+        return Boolean.TRUE.equals(redisTemplate.hasKey(sourceSetKey(houseId, source)))
+                || Boolean.TRUE.equals(redisTemplate.opsForHash().hasKey(metaKey(houseId), syncedFlag(source)));
+    }
+
+    @Override
+    public void replaceSourceMembers(String houseId, String source, String[] ids) {
+        String key = sourceSetKey(houseId, source);
+        redisTemplate.delete(key);
+        if (ids != null && ids.length > 0) {
+            redisTemplate.opsForSet().add(key, (Object[]) ids);
+        }
+        // 空歌单也要留下「已经同步过且为空」的痕迹，
+        // 否则下次拉取失败时无法区分「歌单被删空了」和「从来没拉到过」
+        redisTemplate.opsForHash().put(metaKey(houseId), syncedFlag(source), "1");
+    }
+
+    private String syncedFlag(String source) {
+        return "synced:" + source;
+    }
+
+    @Override
+    public Set<String> manualMembers(String houseId) {
+        Set members = redisTemplate.opsForSet().members(manualKey(houseId));
+        return members == null ? new HashSet<>() : (Set<String>) members;
+    }
+
+    @Override
+    public void addManual(String[] ids, String houseId) {
+        if (ids != null && ids.length > 0) {
+            redisTemplate.opsForSet().add(manualKey(houseId), (Object[]) ids);
+        }
+    }
+
+    @Override
+    public void destroyAll(String houseId) {
+        for (String source : this.sources(houseId)) {
+            redisTemplate.delete(sourceSetKey(houseId, source));
+        }
+        redisTemplate.delete(sourcesKey(houseId));
+        redisTemplate.delete(manualKey(houseId));
+        redisTemplate.delete(metaKey(houseId));
+        this.destroy(houseId);
     }
 
     @Override

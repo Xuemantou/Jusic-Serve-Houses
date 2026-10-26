@@ -140,7 +140,7 @@ public class HouseContainer {
         musicVoteRepository.destroy(id);
         musicBlackRepository.destroy(id);
         sessionBlackRepository.destroy(id);
-        musicDefaultRepository.destroy(id);
+        musicDefaultRepository.destroyAll(id);
     }
 
     public void destroy(){
@@ -156,7 +156,7 @@ public class HouseContainer {
                 musicVoteRepository.destroy(house.getId());
                 musicBlackRepository.destroy(house.getId());
                 sessionBlackRepository.destroy(house.getId());
-                musicDefaultRepository.destroy(house.getId());
+                musicDefaultRepository.destroyAll(house.getId());
                 iterator.remove();
             }else{
                 sessionRepository.destroy(house.getId());

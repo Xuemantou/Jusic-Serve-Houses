@@ -217,6 +217,22 @@ public class JusicProperties {
          */
         private String defaultBad = "jusic_default_bad";
         /**
+         * 默认歌单的同步源（SET，元素形如 wy:歌单id / qq:歌单id）。
+         */
+        private String defaultSources = "jusic_default_sources";
+        /**
+         * 每个同步源上一次成功拉到的曲目快照（SET，key = 前缀_houseId_源）。
+         */
+        private String defaultSourceSet = "jusic_default_src";
+        /**
+         * 管理员手动加的单曲（SET），同步时永不删除。
+         */
+        private String defaultManual = "jusic_default_manual";
+        /**
+         * 同步状态（HASH：last_sync / last_error）。
+         */
+        private String defaultMeta = "jusic_default_meta";
+        /**
          * 点歌列表，存放 {@link com.scoder.jusic.model.Music} 对象
          */
         private String pickList = "jusic_pick";
@@ -317,6 +333,22 @@ public class JusicProperties {
 
         public String getDefaultBad() {
             return this.defaultBad + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultSources() {
+            return this.defaultSources + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultSourceSet() {
+            return this.defaultSourceSet + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultManual() {
+            return this.defaultManual + "_" + jusicEnvironment.getServerPort()+"_";
+        }
+
+        public String getDefaultMeta() {
+            return this.defaultMeta + "_" + jusicEnvironment.getServerPort()+"_";
         }
 
         public String getPickList() {

@@ -67,6 +67,51 @@ public interface MusicDefaultRepository {
      */
     boolean isBad(String id, String houseId);
 
+    /**
+     * 当前配置的同步源（wy:歌单id / qq:歌单id）
+     */
+    Set<String> sources(String houseId);
+
+    /**
+     * 登记一个同步源（幂等）
+     */
+    void addSource(String houseId, String source);
+
+    /**
+     * 取消一个同步源，并删掉它上次的曲目快照
+     */
+    void removeSource(String houseId, String source);
+
+    /**
+     * 某个同步源上一次成功拉到的曲目快照（快照不存在返回空集合）
+     */
+    Set<String> sourceMembers(String houseId, String source);
+
+    /**
+     * 这个源是否已经成功同步过（用来区分「歌单真的空了」和「还没拉到过」）
+     */
+    boolean hasSourceMembers(String houseId, String source);
+
+    /**
+     * 用最新拉取结果整体替换某个源的曲目快照
+     */
+    void replaceSourceMembers(String houseId, String source, String[] ids);
+
+    /**
+     * 管理员手动加的单曲（不受同步影响）
+     */
+    Set<String> manualMembers(String houseId);
+
+    /**
+     * 记录管理员手动加的单曲（同时并入歌单）
+     */
+    void addManual(String[] ids, String houseId);
+
+    /**
+     * 连同步源、快照、手动曲目、同步状态一起清空（清空默认歌单 / 销毁房间用）
+     */
+    void destroyAll(String houseId);
+
     void remove(String id,String houseId);
 
     /**
