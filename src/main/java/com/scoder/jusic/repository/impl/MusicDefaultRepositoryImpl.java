@@ -216,6 +216,31 @@ public class MusicDefaultRepositoryImpl implements MusicDefaultRepository {
     }
 
     @Override
+    public void setLastSync(String houseId, long time, String error) {
+        redisTemplate.opsForHash().put(metaKey(houseId), "last_sync", String.valueOf(time));
+        redisTemplate.opsForHash().put(metaKey(houseId), "last_error", error == null ? "" : error);
+    }
+
+    @Override
+    public Long getLastSync(String houseId) {
+        Object value = redisTemplate.opsForHash().get(metaKey(houseId), "last_sync");
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public String getLastError(String houseId) {
+        Object value = redisTemplate.opsForHash().get(metaKey(houseId), "last_error");
+        return value == null ? "" : value.toString();
+    }
+
+    @Override
     public void remove(String id, String houseId) {
         redisTemplate.opsForSet().remove(setKey(houseId), id);
         redisTemplate.opsForZSet().remove(cycleKey(houseId), id);

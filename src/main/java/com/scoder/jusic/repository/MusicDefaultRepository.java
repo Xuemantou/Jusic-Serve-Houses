@@ -112,6 +112,21 @@ public interface MusicDefaultRepository {
      */
     void destroyAll(String houseId);
 
+    /**
+     * 记录一次同步的结果（时间戳 + 错误信息，空串表示成功）
+     */
+    void setLastSync(String houseId, long time, String error);
+
+    /**
+     * 上次同步时间（毫秒），从未同步过返回 null
+     */
+    Long getLastSync(String houseId);
+
+    /**
+     * 上次同步的错误信息，没有则为空串
+     */
+    String getLastError(String houseId);
+
     void remove(String id,String houseId);
 
     /**

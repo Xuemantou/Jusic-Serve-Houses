@@ -3,6 +3,7 @@ package com.scoder.jusic.service.imp;
 import cn.hutool.core.util.ReUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.scoder.jusic.common.message.Response;
 import com.scoder.jusic.common.page.HulkPage;
 import com.scoder.jusic.common.page.Page;
 import com.scoder.jusic.configuration.JusicProperties;
@@ -10,6 +11,7 @@ import com.scoder.jusic.model.*;
 import com.scoder.jusic.repository.*;
 import com.scoder.jusic.service.MailService;
 import com.scoder.jusic.service.MusicService;
+import com.scoder.jusic.service.SessionService;
 import com.scoder.jusic.util.NeteaseMusicLoginRefresher;
 import com.scoder.jusic.util.QQTrackUrlReq2;
 import com.scoder.jusic.util.StringUtils;
@@ -75,6 +77,8 @@ public class MusicServiceImpl implements MusicService {
     private RetainKeyRepository retainKeyRepository;
     @Autowired
     private MailService mailService;
+    @Autowired
+    private SessionService sessionService;
     /**
      * 把音乐放进点歌列表
      */
@@ -2599,7 +2603,6 @@ public class MusicServiceImpl implements MusicService {
         if (playlistIds == null || (!"wy".equals(source) && !"qq".equals(source))) {
             return null;
         }
-        int count = 0;
         for (String raw : playlistIds) {
             if (raw == null || raw.trim().isEmpty()) {
                 continue;
@@ -2613,10 +2616,7 @@ public class MusicServiceImpl implements MusicService {
                 if ("qq".equals(source) && !songId.endsWith("___qq")) {
                     songId += "___qq";
                 }
-                String[] one = new String[]{songId};
-                musicDefaultRepository.addManual(one, houseId);
-                Long added = musicDefaultRepository.add(one, houseId);
-                count += added == null ? 0 : added.intValue();
+                musicDefaultRepository.addManual(new String[]{songId}, houseId);
             } else {
                 String[] list = "qq".equals(source) ? this.searchQQGD(id) : this.searchWYGD(id);
                 if (list == null) {
@@ -2627,11 +2627,98 @@ public class MusicServiceImpl implements MusicService {
                 String src = source + ":" + id;
                 musicDefaultRepository.replaceSourceMembers(houseId, src, list);
                 musicDefaultRepository.addSource(houseId, src);
-                Long added = musicDefaultRepository.add(list, houseId);
-                count += added == null ? 0 : added.intValue();
             }
         }
-        return count;
+        // 有同步源时才允许按来源快照做删除（老数据没有来源，不能因为一次添加就清空）
+        boolean allowRemove = !musicDefaultRepository.sources(houseId).isEmpty();
+        return this.reconcileDefaultPlaylist(houseId, allowRemove)[0];
+    }
+
+    @Override
+    public int[] syncDefaultPlaylist(String houseId) {
+        Set<String> sources = musicDefaultRepository.sources(houseId);
+        if (sources.isEmpty()) {
+            return new int[]{0, 0};
+        }
+        boolean removalsTrusted = true;
+        StringBuilder errors = new StringBuilder();
+        for (String source : sources) {
+            String[] tracks = this.fetchDefaultPlaylistSource(source);
+            if (tracks == null) {
+                log.warn("默认歌单同步失败: house={}, source={}", houseId, source);
+                if (!musicDefaultRepository.hasSourceMembers(houseId, source)) {
+                    // 这个源从来没有成功拉到过，无法判断它现在该有哪些歌，本轮一律不删
+                    removalsTrusted = false;
+                }
+                if (errors.length() > 0) {
+                    errors.append("；");
+                }
+                errors.append(source).append(" 拉取失败");
+                continue;
+            }
+            musicDefaultRepository.replaceSourceMembers(houseId, source, tracks);
+        }
+        int[] diff = this.reconcileDefaultPlaylist(houseId, removalsTrusted);
+        musicDefaultRepository.setLastSync(houseId, System.currentTimeMillis(), errors.toString());
+        if (diff[0] != 0 || diff[1] != 0) {
+            log.info("默认歌单同步完成: house={}, 新增 {} 首, 移除 {} 首", houseId, diff[0], diff[1]);
+            sessionService.send(MessageType.NOTICE, Response.success((Object) null,
+                    "默认歌单已同步：新增 " + diff[0] + " 首，移除 " + diff[1] + " 首"), houseId);
+        }
+        return diff;
+    }
+
+    /**
+     * 把「同步源快照 ∪ 手动单曲」同步到默认歌单成员集合里。
+     * 新增的曲目会自动加入本轮待播；被删除的曲目同时从本轮里摘掉。
+     *
+     * @param allowRemove false 时只新增不删除（同步源拉取失败、或还没有任何来源的老数据）
+     * @return {新增数, 移除数}
+     */
+    private synchronized int[] reconcileDefaultPlaylist(String houseId, boolean allowRemove) {
+        Set<String> desired = new HashSet<>();
+        for (String src : musicDefaultRepository.sources(houseId)) {
+            desired.addAll(musicDefaultRepository.sourceMembers(houseId, src));
+        }
+        desired.addAll(musicDefaultRepository.manualMembers(houseId));
+
+        Set<String> current = new HashSet<>(musicDefaultRepository.members(houseId));
+        Set<String> toAdd = new HashSet<>(desired);
+        toAdd.removeAll(current);
+        if (!toAdd.isEmpty()) {
+            musicDefaultRepository.add(toAdd.toArray(new String[0]), houseId);
+        }
+        int removed = 0;
+        if (allowRemove) {
+            Set<String> toRemove = new HashSet<>(current);
+            toRemove.removeAll(desired);
+            for (String id : toRemove) {
+                musicDefaultRepository.remove(id, houseId);
+                removed++;
+            }
+        }
+        return new int[]{toAdd.size(), removed};
+    }
+
+    /**
+     * 解析并拉取一个同步源（wy:歌单id / qq:歌单id）
+     *
+     * @return null 表示拉取失败（与「歌单真的空了」区分）
+     */
+    private String[] fetchDefaultPlaylistSource(String source) {
+        int idx = source.indexOf(':');
+        if (idx <= 0 || idx == source.length() - 1) {
+            return null;
+        }
+        String type = source.substring(0, idx);
+        String id = source.substring(idx + 1);
+        if ("wy".equals(type)) {
+            return this.searchWYGD(id);
+        }
+        if ("qq".equals(type)) {
+            return this.searchQQGD(id);
+        }
+        return null;
     }
 
     @Override

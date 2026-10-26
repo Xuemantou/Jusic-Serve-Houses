@@ -164,6 +164,14 @@ public interface MusicService {
 
     Integer addDefaultPlayList(String houseId,String[] playlistIds,String source);
 
+    /**
+     * 按已配置的同步源重新拉取默认歌单，做差异更新。
+     * 任意一个源拉取失败都不会删除歌曲（只做新增），避免接口抖动把歌单清空。
+     *
+     * @return {新增数, 移除数}
+     */
+    int[] syncDefaultPlaylist(String houseId);
+
     Long playlistSize(String houseId);
 
     void updateMusicUrl(Music result);
