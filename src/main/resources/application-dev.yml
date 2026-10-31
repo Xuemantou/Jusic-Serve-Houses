@@ -39,6 +39,8 @@ jusic:
   vote-rate: ${VoteRate:0.3}
   # 默认歌单自动同步周期（默认每 30 分钟）；拉取失败时本轮不删歌
   default-playlist-sync-cron: '${PlaylistSyncCron:0 */30 * * * ?}'
+  # 默认歌单兜底音源（网易无版权时试别的源，逗号分隔；留空或 none 关闭）
+  default-fallback-sources: '${FallbackSources:qq}'
   default-music-file: 'classpath:music/default-list.txt'#'file:/usr/local/nginx/html/default-list.txt' # ## #
   wy-top-url: ${WyTopUrl:3778678}
   music-json: 'https://alang-srt.oss-cn-beijing.aliyuncs.com/lizhimusic.json'#'classpath:lizhimusic.json'#'file:/usr/local/nginx/html/lizhimusic.json'##json格式歌曲列表（for禁歌） # #

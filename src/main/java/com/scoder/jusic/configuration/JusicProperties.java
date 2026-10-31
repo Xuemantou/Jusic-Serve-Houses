@@ -167,6 +167,15 @@ public class JusicProperties {
      */
     private Long quarantineTime = 21600000L;
 
+    /**
+     * 默认歌单兜底音源（按顺序尝试，逗号分隔；目前只实现了 qq，留空或 none 表示关闭）。
+     *
+     * 只作用于「默认歌单里网易云取不到播放地址（无版权）的曲目」：
+     * 用歌名+歌手到兜底音源搜原唱，拿到地址就播那一版；搜不到仍按原逻辑隔离。
+     * 预留其他音源：以后接入第二个源时，在 MusicServiceImpl#fallbackSourceMusic 里加一个分支即可。
+     */
+    private List<String> fallbackSources = new ArrayList<>(Collections.singletonList("qq"));
+
     private String qqUin = "1040927107";
     private String qqMusicKey = "";//需要会员,qqmusic_key可以从Cookie中/客户端的请求体中（comm.authst）获取
     private String qqMusicGuid = "114514";
