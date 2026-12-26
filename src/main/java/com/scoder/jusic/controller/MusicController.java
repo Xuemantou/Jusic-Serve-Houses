@@ -658,45 +658,4 @@ public class MusicController {
         return sources instanceof List && !((List<?>) sources).isEmpty();
     }
 
-    @MessageMapping("/music/search")
-    public void search(Music music, HulkPage hulkPage, StompHeaderAccessor accessor) {
-        String sessionId = accessor.getHeader("simpSessionId").toString();
-        String houseId = (String)accessor.getSessionAttributes().get("houseId");
-        if ((music.getName() == null || music.getName() == "") && !"ai".equals(music.getSource())) {//ai 的歌单不判断搜索词空
-            log.info("session: {} 尝试搜索音乐, 但关键字为空", sessionId);
-            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "请输入要搜索的关键字"),houseId);
-            return;
-        }
-        Page<List<Music>> page = musicService.search(music, hulkPage);
-        log.info("session: {} 尝试搜索音乐, 关键字: {}, 即将向该用户推送结果", accessor.getHeader("simpSessionId"), music.getName());
-        sessionService.send(sessionId, MessageType.SEARCH, Response.success(page, "搜索结果"),houseId);
-    }
-
-    @MessageMapping("/music/searchsonglist")
-    public void searchsonglist(SongList songList, HulkPage hulkPage, StompHeaderAccessor accessor) {
-        String sessionId = accessor.getHeader("simpSessionId").toString();
-        String houseId = (String)accessor.getSessionAttributes().get("houseId");
-        if (("qq_user".equals(songList.getSource()) || "wy_user".equals(songList.getSource())) && (songList.getName() == null || songList.getName() == "")) {
-            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "请输入要搜索的用户帐号"),houseId);
-            return;
-        }
-        Page<List<SongList>> page = musicService.search(songList, hulkPage);
-        log.info("链接：{}",jusicProperties.getMusicServeDomain());
-        log.info("session: {} 尝试搜索歌单, 关键字: {},{}, 即将向该用户推送结果", accessor.getHeader("simpSessionId"), songList.getName(),songList.getSource());
-        sessionService.send(sessionId, MessageType.SEARCH_SONGLIST, Response.success(page, "搜索结果"),houseId);
-    }
-
-    @MessageMapping("/music/searchuser")
-    public void searchuser(MusicUser musicUser, HulkPage hulkPage, StompHeaderAccessor accessor) {
-        String sessionId = accessor.getHeader("simpSessionId").toString();
-        String houseId = (String)accessor.getSessionAttributes().get("houseId");
-        if (musicUser.getNickname() == null || "".equals(musicUser.getNickname())) {
-            sessionService.send(sessionId, MessageType.NOTICE, Response.failure((Object) null, "请输入要搜索的用户昵称"),houseId);
-            return;
-        }
-        Page<List<MusicUser>> page = musicService.search(musicUser, hulkPage);
-        log.info("session: {} 尝试搜索用户, 关键字: {},{}, 即将向该用户推送结果", accessor.getHeader("simpSessionId"), musicUser.getNickname(),musicUser.getSource());
-        sessionService.send(sessionId, MessageType.SEARCH_USER, Response.success(page, "搜索结果"),houseId);
-    }
-
 }
