@@ -5,14 +5,14 @@ import com.scoder.jusic.model.House;
 import com.scoder.jusic.repository.HousesRespository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.connection.RedisConnection;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Repository;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -112,27 +112,23 @@ public class HousesRepositoryImpl implements HousesRespository {
     }
 
     @Override
-    public Set<String> allKeys() {
-        Set<String> keys = new HashSet();
-        RedisConnectionFactory connectionFactory = redisTemplate.getConnectionFactory();
-        RedisConnection redisConnection = connectionFactory.getConnection();
-        Cursor<byte[]> scan = redisConnection.scan(ScanOptions.scanOptions().match("*").count(33333).build());
-        while (scan.hasNext()) {
-            //找到一次就添加一次
-            keys.add(new String(scan.next()));
-        }
-        try{
-            if (scan != null) {
-                scan.close();
+    public Set<String> configuredHouseIds() {
+        // 每个房间创建时都会初始化配置。只用当前端口的配置键识别房间，保留完整 ID。
+        String prefix = redisKeys.getConfigHash();
+        ScanOptions options = ScanOptions.scanOptions().match(prefix + "*").count(512).build();
+        return (Set<String>) redisTemplate.execute((RedisCallback<Set<String>>) connection -> {
+            Set<String> ids = new HashSet<>();
+            try (Cursor<byte[]> cursor = connection.scan(options)) {
+                while (cursor.hasNext()) {
+                    String key = new String(cursor.next(), StandardCharsets.UTF_8);
+                    if (key.startsWith(prefix) && key.length() > prefix.length()) {
+                        ids.add(key.substring(prefix.length()));
+                    }
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("关闭房间配置扫描游标失败", e);
             }
-        } catch (IOException e) {
-            log.error("scan遍历key关闭游标异常", e);
-        }
-        return keys;
-    }
-
-    @Override
-    public void delKey(String keyName) {
-        redisTemplate.delete(keyName);
+            return ids;
+        });
     }
 }

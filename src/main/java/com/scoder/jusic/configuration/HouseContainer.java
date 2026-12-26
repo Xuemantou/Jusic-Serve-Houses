@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Iterator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -133,39 +133,34 @@ public class HouseContainer {
 
     public void destroyRedis(String id){
         jusicProperties.removeSessions(id);
-        sessionRepository.destroy(id);
-        configRepository.destroy(id);
-        musicPlayingRepository.destroy(id);
+        clearPlaybackState(id);
         musicPickRepository.destroy(id);
-        musicVoteRepository.destroy(id);
         musicBlackRepository.destroy(id);
         sessionBlackRepository.destroy(id);
         musicDefaultRepository.destroyAll(id);
+        // 最后删除配置，清理中断时下次启动仍可识别该房间。
+        configRepository.destroy(id);
+    }
+
+    private void clearPlaybackState(String id) {
+        sessionRepository.destroy(id);
+        musicPlayingRepository.destroy(id);
+        musicVoteRepository.destroy(id);
     }
 
     public void destroy(){
         musicDefaultRepository.destroy("");
-        Iterator<House> iterator = houses.iterator();
-        while(iterator.hasNext()){
-            House house = iterator.next();
-            if(!JusicProperties.HOUSE_DEFAULT_ID.equals(house.getId()) && (house.getEnableStatus() == null || !house.getEnableStatus())){
-                sessionRepository.destroy(house.getId());
-                configRepository.destroy(house.getId());
-                musicPlayingRepository.destroy(house.getId());
-                musicPickRepository.destroy(house.getId());
-                musicVoteRepository.destroy(house.getId());
-                musicBlackRepository.destroy(house.getId());
-                sessionBlackRepository.destroy(house.getId());
-                musicDefaultRepository.destroyAll(house.getId());
-                iterator.remove();
-            }else{
-                sessionRepository.destroy(house.getId());
-                musicPlayingRepository.destroy(house.getId());
-//                musicPickRepository.destroy(house.getId());
-//                sessionBlackRepository.destroy(house.getId());
-                musicVoteRepository.destroy(house.getId());
+        List<House> temporary = new ArrayList<>();
+        for (House house : houses) {
+            String id = house.getId();
+            if (JusicProperties.HOUSE_DEFAULT_ID.equals(id) || Boolean.TRUE.equals(house.getEnableStatus())) {
+                clearPlaybackState(id);
+            } else {
+                destroyRedis(id);
+                temporary.add(house);
             }
         }
+        houses.removeAll(temporary);
         housesRespository.destroy(houses);
     }
 
@@ -175,40 +170,20 @@ public class HouseContainer {
         return houses.remove(house);
     }
 
-    /**
-     * 清理 session
-     * 清理 config
-     * 清理 default
-     * 清理 playing
-     * 清理 pick
-     */
+    /** 保留永久房间的配置和歌单，只清理运行状态及上次退出时遗留的临时房间。 */
     public CopyOnWriteArrayList<House> clearSurvive() {
         log.info("清理工作开始");
-        CopyOnWriteArrayList<House> housesRedis = (CopyOnWriteArrayList<House>) housesRespository.initialize();
+        CopyOnWriteArrayList<House> housesRedis = new CopyOnWriteArrayList<>(housesRespository.initialize());
         musicDefaultRepository.destroy("");
-        List<String> houseIds = new ArrayList<>();
-        for(House house : housesRedis){
+        Set<String> houseIds = new HashSet<>();
+        for (House house : housesRedis) {
             houseIds.add(house.getId());
-            sessionRepository.destroy(house.getId());
-//            sessionBlackRepository.destroy(house.getId());
-//            configRepository.destroy(house.getId());
-            musicPlayingRepository.destroy(house.getId());
-//            musicPickRepository.destroy(house.getId());
-            musicVoteRepository.destroy(house.getId());
-//            musicBlackRepository.destroy(house.getId());
+            clearPlaybackState(house.getId());
         }
-        /**
-         * 清理不是永久房的redis key
-         */
-        Set<String> keys = housesRespository.allKeys();
-        if(!keys.isEmpty() && !houseIds.isEmpty()){
-            for(String key : keys){
-                int index;
-                if((index=key.lastIndexOf("_")) != -1 && index < key.length()-1){
-                    String houseId = key.substring(index+1);
-                    if(!houseIds.contains(houseId)){
-                        housesRespository.delKey(key);
-                    }
+        if (houseIds.contains(JusicProperties.HOUSE_DEFAULT_ID)) {
+            for (String id : housesRespository.configuredHouseIds()) {
+                if (!houseIds.contains(id)) {
+                    destroyRedis(id);
                 }
             }
         }

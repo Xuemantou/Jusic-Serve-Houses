@@ -26,7 +26,5 @@ public interface HousesRespository {
 
     List<House> get();
 
-    Set<String> allKeys();
-
-    void delKey(String keyName);
+    Set<String> configuredHouseIds();
 }

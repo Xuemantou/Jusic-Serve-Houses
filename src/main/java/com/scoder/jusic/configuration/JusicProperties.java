@@ -172,7 +172,7 @@ public class JusicProperties {
      *
      * 只作用于「默认歌单里网易云取不到播放地址（无版权）的曲目」：
      * 用歌名+歌手到兜底音源搜原唱，拿到地址就播那一版；搜不到仍按原逻辑隔离。
-     * 预留其他音源：以后接入第二个源时，在 MusicServiceImpl#fallbackSourceMusic 里加一个分支即可。
+     * 预留其他音源：以后接入第二个源时，在 TrackFallbackService#fallbackSourceMusic 里加一个分支即可。
      */
     private List<String> fallbackSources = new ArrayList<>(Collections.singletonList("qq"));
 
