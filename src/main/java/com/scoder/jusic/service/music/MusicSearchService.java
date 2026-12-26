@@ -14,9 +14,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MusicSearchService {
     private final JusicProperties jusicProperties;
-    private final NeteaseSearchProvider netease;
-    private final QqSearchProvider qq;
-    private final AiSearchProvider ai;
+    private final MusicSearchProvider netease;
+    private final MusicSearchProvider qq;
+    private final MusicSearchProvider ai;
 
     public HulkPage search(Music music, HulkPage page) {
         String source = music.getSource();

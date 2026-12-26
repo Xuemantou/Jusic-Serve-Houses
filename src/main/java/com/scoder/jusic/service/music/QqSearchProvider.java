@@ -17,10 +17,10 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-class QqSearchProvider {
+class QqSearchProvider implements MusicSearchProvider {
     private final JusicProperties jusicProperties;
 
-    HulkPage searchTracks(Music music,HulkPage hulkPage) {
+    public HulkPage searchTracks(Music music,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/search?key=")
@@ -84,7 +84,7 @@ class QqSearchProvider {
         return hulkPage;
     }
 
-    HulkPage playlistTracks(String id,HulkPage hulkPage) {
+    public HulkPage playlistTracks(String id,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/songlist?id=")
@@ -154,7 +154,7 @@ class QqSearchProvider {
         return hulkPage;
     }
 
-    HulkPage topTracks(HulkPage hulkPage) {
+    public HulkPage topTracks(HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/top?id=26")
@@ -226,7 +226,7 @@ class QqSearchProvider {
      * @param hulkPage
      * @return
      */
-    HulkPage searchPlaylists(SongList songList, HulkPage hulkPage) {
+    public HulkPage searchPlaylists(SongList songList, HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/search?t=2&key=")
@@ -270,7 +270,7 @@ class QqSearchProvider {
         return hulkPage;
     }
 
-    HulkPage browsePlaylists(HulkPage hulkPage) {
+    public HulkPage browsePlaylists(HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/songlist/list?category=10000000")
@@ -314,7 +314,7 @@ class QqSearchProvider {
         return hulkPage;
     }
 
-    HulkPage userPlaylists(SongList songList,HulkPage hulkPage) {
+    public HulkPage userPlaylists(SongList songList,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomainQq())
                 .append("/user/songlist?id=")

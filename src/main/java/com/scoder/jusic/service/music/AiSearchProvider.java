@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-class AiSearchProvider {
+class AiSearchProvider implements MusicSearchProvider {
     private final JusicProperties jusicProperties;
 
     private JSONArray getAICurrentPageList(int pageNo,int pageSize,JSONArray data){
@@ -71,7 +71,7 @@ class AiSearchProvider {
             return pagedArray;
         }
     }
-    HulkPage searchTracks(Music music,HulkPage hulkPage) {
+    public HulkPage searchTracks(Music music,HulkPage hulkPage) {
         String listStr = null;
         try {
             listStr = Unirest.get(jusicProperties.getAiUrl()).asString().getBody();

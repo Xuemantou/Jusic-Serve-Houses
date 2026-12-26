@@ -16,11 +16,11 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-class NeteaseSearchProvider {
+class NeteaseSearchProvider implements MusicSearchProvider {
     private final JusicProperties jusicProperties;
     private final NeteaseAccountService account;
 
-    HulkPage searchTracks(Music music,HulkPage hulkPage) {
+    public HulkPage searchTracks(Music music,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/search");
@@ -95,7 +95,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage searchRadioStations(Music music,HulkPage hulkPage) {
+    public HulkPage searchRadioStations(Music music,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/search");
@@ -169,7 +169,7 @@ class NeteaseSearchProvider {
      * @param hulkPage
      * @return
      */
-    HulkPage playlistTracks(String id,HulkPage hulkPage) {
+    public HulkPage playlistTracks(String id,HulkPage hulkPage) {
         HttpResponse<String> response = null;
         try {
 
@@ -214,7 +214,7 @@ class NeteaseSearchProvider {
      * @param hulkPage
      * @return
      */
-    HulkPage radioPrograms(String id,HulkPage hulkPage) {
+    public HulkPage radioPrograms(String id,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/dj/program");
@@ -270,7 +270,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage searchPlaylists(SongList songList, HulkPage hulkPage) {
+    public HulkPage searchPlaylists(SongList songList, HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/search");
@@ -324,7 +324,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage browsePlaylists(HulkPage hulkPage) {
+    public HulkPage browsePlaylists(HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/top/playlist");
@@ -368,7 +368,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage userPlaylists(SongList songList,HulkPage hulkPage) {
+    public HulkPage userPlaylists(SongList songList,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/user/playlist");
@@ -419,7 +419,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage userRadioStations(SongList songList,HulkPage hulkPage) {
+    public HulkPage userRadioStations(SongList songList,HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/user/audio");
@@ -470,7 +470,7 @@ class NeteaseSearchProvider {
         return hulkPage;
     }
 
-    HulkPage searchUsers(MusicUser musicUser, HulkPage hulkPage) {
+    public HulkPage searchUsers(MusicUser musicUser, HulkPage hulkPage) {
         StringBuilder url = new StringBuilder()
                 .append(jusicProperties.getMusicServeDomain())
                 .append("/search");
