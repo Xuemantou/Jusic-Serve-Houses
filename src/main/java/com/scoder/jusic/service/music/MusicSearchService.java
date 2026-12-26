@@ -6,13 +6,12 @@ import com.scoder.jusic.configuration.JusicProperties;
 import com.scoder.jusic.model.*;
 import com.scoder.jusic.util.StringUtils;
 import java.util.*;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /** 按请求类型和音源分派搜索。 */
 @Service
-@RequiredArgsConstructor
 public class MusicSearchService {
     private final JusicProperties jusicProperties;
     @Qualifier("neteaseSearchProvider")
@@ -21,6 +20,17 @@ public class MusicSearchService {
     private final MusicSearchProvider qq;
     @Qualifier("aiSearchProvider")
     private final MusicSearchProvider ai;
+
+    @Autowired
+    public MusicSearchService(JusicProperties jusicProperties,
+            @Qualifier("neteaseSearchProvider") MusicSearchProvider netease,
+            @Qualifier("qqSearchProvider") MusicSearchProvider qq,
+            @Qualifier("aiSearchProvider") MusicSearchProvider ai) {
+        this.jusicProperties = jusicProperties;
+        this.netease = netease;
+        this.qq = qq;
+        this.ai = ai;
+    }
 
     public HulkPage search(Music music, HulkPage page) {
         String source = music.getSource();
