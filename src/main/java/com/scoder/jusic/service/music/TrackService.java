@@ -24,6 +24,7 @@ public class TrackService {
     private final NeteaseAccountService account;
     private final QQTrackUrlReq2 qqTrackUrlReq2;
     private final MailService mailService;
+    private final TrackUrlService urls;
 
     /**
      * 网易 cookie 失效告警限流：上次告警的时间戳（毫秒）
@@ -39,9 +40,9 @@ public class TrackService {
         if (!"ai".equals(result.getSource()) && result.getPickTime() + jusicProperties.getMusicExpireTime() <= System.currentTimeMillis()) {
             String musicUrl;
             if("qq".equals(result.getSource())){
-                musicUrl = this.getQQMusicUrl(result.getId());
+                musicUrl = urls.getQQMusicUrl(result.getId());
             }else{
-                musicUrl = this.getMusicUrl(result.getId(),result.getQuality());
+                musicUrl = urls.getMusicUrl(result.getId(),result.getQuality());
             }
             if (Objects.nonNull(musicUrl)) {
                 result.setUrl(musicUrl);
@@ -388,7 +389,7 @@ public class TrackService {
                         music.setDuration(duration);
 
                         // 优先走 QQ 官方取链（Node API /song/urls，依赖容器内有效的 QQ 会员 cookie）
-                        String url = this.getQQMusicUrl(id);
+                        String url = urls.getQQMusicUrl(id);
                         if(url == null){
                             // 这里必须把整个对象都换成网易云的：只换 url 会出现「界面显示 QQ 原版、
                             // 实际播放的却是网易云另一首」的表里不一。
@@ -458,7 +459,7 @@ public class TrackService {
                             singerNames = singerNames.substring(0,singerNames.length()-1);
                         }
                         music.setArtist(singerNames);
-                        String url = getMusicUrl(id,quality);
+                        String url = urls.getMusicUrl(id,quality);
 
                         long duration = song.getLong("dt");
                         if(url == null){
@@ -549,46 +550,7 @@ public class TrackService {
         return music;
     }
 
-    public String getMusicUrl(String musicId,String quality) {
-        HttpResponse<String> response = null;
-        String result = null;
-        int br = 999000;
-        if("320000".equals(quality) || "320k".equals(quality)  || quality == null){
-            br = 320000;
-        }
-        Integer failCount = 0;
-        String cookie = account.getCookie();
-        while (failCount < jusicProperties.getRetryCount()) {
-            try {
-                if(failCount.equals(1)){
-                    cookie = "";
-                }else{
-                    cookie = account.getCookie();
-                }
-                response = Unirest.post(jusicProperties.getMusicServeDomain() + "/song/url").queryString("br",br).queryString("id",musicId).queryString("cookie",cookie)
-                        .asString();
 
-                if (response.getStatus() == 200) {
-                    JSONObject jsonObject = JSONObject.parseObject(response.getBody());
-                    if (jsonObject.get("code").equals(200)) {
-                        JSONObject data = jsonObject.getJSONArray("data").getJSONObject(0);
-                        // 网易对无有效登录态的取链请求不报错，而是返回 30 秒试听片段，
-                        // 这里主动检测并告警，避免"会员失效"被静默当成正常歌曲推给用户
-                        if (data.get("freeTrialInfo") != null) {
-                            this.warnNeteaseTrial(musicId);
-                        }
-                        result = data.getString("url");
-                        return result;
-                    }
-                }
-            } catch (Exception e) {
-                log.error("音乐链接获取异常, 请检查音乐服务; Exception: [{}]", e.getMessage());
-            }
-            failCount++;
-        }
-
-        return result;
-    }
 
     /**
      * 网易 cookie / 会员权限失效告警。
@@ -599,53 +561,21 @@ public class TrackService {
      * <p>
      * 同一失效状态 1 小时内最多告警一次，避免每首歌都推送刷屏。
      */
-    private void warnNeteaseTrial(String musicId) {
-        long now = System.currentTimeMillis();
-        long last = LAST_TRIAL_WARN.get();
-        if (now - last < TRIAL_WARN_INTERVAL) {
-            return;
-        }
-        if (!LAST_TRIAL_WARN.compareAndSet(last, now)) {
-            return;
-        }
-        log.error("⚠️ 网易返回 30 秒试听片段，NETEASE_COOKIE 可能已失效！musicId={}", musicId);
-        try {
-            boolean ok = mailService.sendServerJ(
-                    "点歌房告警：网易 cookie 可能已失效",
-                    "网易取链返回的是 30 秒试听片段，说明 NETEASE_COOKIE 已失效或会员权限不足。\n"
-                            + "触发歌曲 musicId：" + musicId + "\n"
-                            + "处理方式：重新抓取 MUSIC_U，调用 /netease/setCookiePost 灌入。");
-            log.error("网易失效告警推送{}", ok ? "成功" : "失败");
-        } catch (Exception e) {
-            log.error("网易失效告警推送异常: {}", e.getMessage());
-        }
+
+
+
+
+
+    public String getMusicUrl(String musicId, String quality) {
+        return urls.getMusicUrl(musicId, quality);
     }
 
     public String getQQMusicUrl(String musicId) {
-        HttpResponse<String> response = null;
-        String result = null;
-        try{
-            response = Unirest.get(jusicProperties.getMusicServeDomainQq() + "/song/urls?id="+musicId)
-                    .asString();
-            JSONObject jsonObject = JSONObject.parseObject(response.getBody());
-            if (response.getStatus() == 200 && jsonObject.get("result").equals(100)) {
-                return jsonObject.getJSONObject("data").getString(musicId);
-            }
-        }catch(Exception exception){
-            log.error("qq音乐链接获取异常, 请检查音乐服务; Exception: [{}]", exception.getMessage());
-        }
-        return result;
+        return urls.getQQMusicUrl(musicId);
     }
-    public String getQQMusicUrl(String musicId,String mediaMid,String quality) {
-        String result = null;
-        if(quality == null){
-            quality = "320k";
-        }
-        try{
-            result = qqTrackUrlReq2.getTrackUrl(musicId,mediaMid,quality);
-        }catch(Exception exception){
-            log.error("qq音乐链接获取异常, 请检查音乐服务; Exception: [{}]", exception.getMessage());
-        }
-        return result;
+
+    public String getQQMusicUrl(String musicId, String mediaMid, String quality) {
+        return urls.getQQMusicUrl(musicId, mediaMid, quality);
     }
+
 }
