@@ -5,8 +5,10 @@ import com.scoder.jusic.model.Music;
 import com.scoder.jusic.repository.MusicPickRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -15,8 +17,6 @@ import java.util.List;
 @Repository
 public class MusicPickRepositoryImpl implements MusicPickRepository {
 
-    @Autowired
-    private JusicProperties jusicProperties;
     @Autowired
     private JusicProperties.RedisKeys redisKeys;
     @Autowired
@@ -69,10 +69,17 @@ public class MusicPickRepositoryImpl implements MusicPickRepository {
      */
     @Override
     public List<Music> getPickMusicList(String houseId) {
-        Long size = this.size(houseId);
-        size = size == null ? 0 : size;
-        return (List<Music>) redisTemplate.opsForList()
-                .range(redisKeys.getPickList()+houseId, 0, size);
+        return (List<Music>) redisTemplate.opsForList().range(redisKeys.getPickList() + houseId, 0, -1);
     }
 
+    // 在一次 Redis 操作内替换，避免 reset 与批量写入之间出现空窗。
+    private static final DefaultRedisScript<Long> REPLACE = new DefaultRedisScript<>(
+            "redis.call('DEL', KEYS[1]); " +
+            "for i=1,#ARGV do redis.call('RPUSH', KEYS[1], ARGV[i]) end; return #ARGV", Long.class);
+
+    @Override
+    public Long replace(String houseId, List<Music> tracks) {
+        return (Long) redisTemplate.execute(REPLACE,
+                Collections.singletonList(redisKeys.getPickList() + houseId), tracks.toArray());
+    }
 }

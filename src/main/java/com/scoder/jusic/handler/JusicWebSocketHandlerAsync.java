@@ -48,18 +48,21 @@ public class JusicWebSocketHandlerAsync {
         String houseId = (String)session.getAttributes().get("houseId");
         House house = houseContainer.get(houseId);
         if(house == null){
-            houseId = houseContainer.getHouses().get(0).getId();
+            house = houseContainer.getHouses().get(0);
+            houseId = house.getId();
             session.getAttributes().put("houseId",houseId);
         }
+        if (!session.isOpen()) return;
         sessionService.putSession(session,houseId);
         int size = musicBar.getSessions(houseId).size();
         log.info("Connection established: {}, ip: {}, and now online: {}", session.getId(), session.getAttributes().get("remoteAddress").toString(), size);
-       Thread.sleep(500);//要睡一下，不然报错
+        Thread.sleep(500); // 等待 STOMP 握手
+        if (!isCurrent(session, houseId)) return;
         sessionService.send(session, MessageType.NOTICE, Response.success((Object) null, "连接到服务器成功！"));
 
         // 1. send online
         Online online = new Online();
-        online.setCount(size);
+        online.setCount(musicBar.getSessions(houseId).size());
         sessionService.send(MessageType.ONLINE, Response.success(online),houseId);
 
         Object connectType = session.getAttributes().get("connectType");
@@ -73,33 +76,32 @@ public class JusicWebSocketHandlerAsync {
                 sessionService.send(session,MessageType.ANNOUNCEMENT, Response.success("", "房间公告"));
             }
         }
-//        else{
-//            while(playing  == null){
-//                Thread.sleep(500);
-//                playing = musicPlayingRepository.getPlaying(houseId);
-//            }
-//        }
-        int failCount = 0;
-        while(failCount++ < 8 &&(playing  == null || playing.getPushTime() == null || playing.getDuration() == null || ((playing.getPushTime() + playing.getDuration()) - System.currentTimeMillis() <= 0))){
+        for (int attempt = 0; attempt < 8 && !isPlaying(playing); attempt++) {
             Thread.sleep(500);
+            if (!isCurrent(session, houseId)) return;
             playing = musicPlayingRepository.getPlaying(houseId);
         }
-        if(playing != null){
+        if (isPlaying(playing)) {
             musicService.updateMusicUrl(playing);
+            if (!isCurrent(session, houseId)) return;
+            playing.setIps(null);
             sessionService.send(session, MessageType.MUSIC, Response.success(playing, "正在播放"));
         }
-        // 3. send pick list
+
         LinkedList<Music> pickList = musicService.getPickList(houseId);
-        if(configService.getGoodModel(houseId) != null && configService.getGoodModel(houseId)) {
-            sessionService.send(session, MessageType.PICK, Response.success(pickList, "goodlist"));
-        }else{
-            sessionService.send(session, MessageType.PICK, Response.success(pickList, "播放列表"));
-        }
-        if(playing != null && pickList != null){
-            log.info("发现有客户端连接, 已向该客户端: {} 发送正在播放的音乐: {}, 以及播放列表, 共 {} 首", session.getId(), playing.getName(), pickList.size());
-        }
+        boolean good = Boolean.TRUE.equals(configService.getGoodModel(houseId));
+        if (!isCurrent(session, houseId)) return;
+        sessionService.send(session, MessageType.PICK, Response.success(pickList, good ? "goodlist" : "播放列表"));
     }
 
+    private boolean isPlaying(Music track) {
+        return track != null && track.getPushTime() != null && track.getDuration() != null
+                && System.currentTimeMillis() - track.getPushTime() < track.getDuration();
+    }
+
+    private boolean isCurrent(WebSocketSession session, String houseId) {
+        return session.isOpen() && houseId.equals(session.getAttributes().get("houseId"));
+    }
 
     @Async
     public void afterConnectionClosed(WebSocketSession session, CloseStatus closeStatus) throws Exception {
@@ -109,8 +111,8 @@ public class JusicWebSocketHandlerAsync {
         log.info("Connection closed: {}, and now online: {}", session.getId(), size);
         Online online = new Online();
         online.setCount(size);
+        musicVoteRepository.remove(session.getId(),houseId);
         if(size != 0){
-            musicVoteRepository.remove(session.getId(),houseId);
             sessionService.send(MessageType.ONLINE, Response.success(online, null),houseId);
         }else{
             House house  = houseContainer.get(houseId);

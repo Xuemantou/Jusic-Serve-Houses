@@ -14,31 +14,33 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MusicServiceImpl implements MusicService {
     private final PlaybackService playback;
+    private final MusicQueueService queue;
+    private final SkipVoteService votes;
     private final TrackService tracks;
     private final NeteaseAccountService account;
     private final MusicSearchService searchService;
     private final DefaultPlaylistService playlists;
 
-    public Music toPick(String sessionId, Music music, String houseId, String source) { return playback.toPick(sessionId, music, houseId, source); }
-    public Music toPick(Music music, String houseId) { return playback.toPick(music, houseId); }
+    public Music toPick(String sessionId, Music music, String houseId, String source) { return queue.toPick(sessionId, music, houseId, source); }
+    public Music toPick(Music music, String houseId) { return queue.toPick(music, houseId); }
     public Music musicSwitch(String houseId) { return playback.musicSwitch(houseId); }
-    public LinkedList<Music> getPickList(String houseId) { return playback.getPickList(houseId); }
+    public LinkedList<Music> getPickList(String houseId) { return queue.getPickList(houseId); }
     public Music getPlaying(String houseId) { return playback.getPlaying(houseId); }
-    public LinkedList<Music> getSortedPickList(List<Music> list, String houseId) { return playback.getSortedPickList(list, houseId); }
-    public List<Music> getPickListNoPlaying(String houseId) { return playback.getPickListNoPlaying(houseId); }
-    public Long modifyPickOrder(LinkedList<Music> list, String houseId) { return playback.modifyPickOrder(list, houseId); }
-    public Long vote(String sessionId, String houseId) { return playback.vote(sessionId, houseId); }
-    public Long getVoteCount(String houseId) { return playback.getVoteCount(houseId); }
-    public boolean deletePickMusic(Music music, String houseId) { return playback.deletePickMusic(music, houseId); }
-    public void topPickMusic(Music music, String houseId) { playback.topPickMusic(music, houseId); }
-    public Long black(String id, String houseId) { return playback.black(id, houseId); }
-    public Long unblack(String id, String houseId) { return playback.unblack(id, houseId); }
-    public boolean isBlack(String id, String houseId) { return playback.isBlack(id, houseId); }
-    public boolean isPicked(String id, String houseId) { return playback.isPicked(id, houseId); }
-    public Object[] getMusicById(String id, String houseId) { return playback.getMusicById(id, houseId); }
-    public boolean clearPlayList(String houseId) { return playback.clearPlayList(houseId); }
-    public String showBlackMusic(String houseId) { return playback.showBlackMusic(houseId); }
-    public Long noDefaultPlaylistSize(String houseId) { return playback.noDefaultPlaylistSize(houseId); }
+    public LinkedList<Music> getSortedPickList(List<Music> list, String houseId) { return queue.getSortedPickList(list, houseId); }
+    public List<Music> getPickListNoPlaying(String houseId) { return queue.getPickListNoPlaying(houseId); }
+    public Long modifyPickOrder(LinkedList<Music> list, String houseId) { return queue.modifyPickOrder(list, houseId); }
+    public Long vote(String sessionId, String houseId) { return votes.vote(sessionId, houseId); }
+    public Long getVoteCount(String houseId) { return votes.getVoteCount(houseId); }
+    public boolean deletePickMusic(Music music, String houseId) { return queue.deletePickMusic(music, houseId); }
+    public void topPickMusic(Music music, String houseId) { queue.topPickMusic(music, houseId); }
+    public Long black(String id, String houseId) { return queue.black(id, houseId); }
+    public Long unblack(String id, String houseId) { return queue.unblack(id, houseId); }
+    public boolean isBlack(String id, String houseId) { return queue.isBlack(id, houseId); }
+    public boolean isPicked(String id, String houseId) { return queue.isPicked(id, houseId); }
+    public Object[] getMusicById(String id, String houseId) { return queue.getMusicById(id, houseId); }
+    public boolean clearPlayList(String houseId) { return queue.clearPlayList(houseId); }
+    public String showBlackMusic(String houseId) { return queue.showBlackMusic(houseId); }
+    public Long noDefaultPlaylistSize(String houseId) { return queue.noDefaultPlaylistSize(houseId); }
 
     public void updateMusicUrl(Music result) { tracks.updateMusicUrl(result); }
     public Music getMusic(String keyword) { return tracks.getMusic(keyword); }

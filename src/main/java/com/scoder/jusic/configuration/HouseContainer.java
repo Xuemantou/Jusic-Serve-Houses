@@ -77,11 +77,9 @@ public class HouseContainer {
     }
 
     public House get(String id){
-        House house = new House();
-        house.setId(id);
-        int indexOf = houses.indexOf(house);
-        if(indexOf != -1){
-            return houses.get(indexOf);
+        // 在同一个 CopyOnWriteArrayList 快照上查找，避免并发删房后索引指向别的房间。
+        for (House house : houses) {
+            if (house.getId().equals(id)) return house;
         }
         return null;
     }

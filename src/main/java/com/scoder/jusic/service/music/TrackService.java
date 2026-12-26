@@ -4,8 +4,6 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.scoder.jusic.configuration.JusicProperties;
 import com.scoder.jusic.model.*;
-import com.scoder.jusic.service.MailService;
-import com.scoder.jusic.util.QQTrackUrlReq2;
 import com.scoder.jusic.util.StringUtils;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -22,20 +20,26 @@ import org.springframework.stereotype.Service;
 public class TrackService {
     private final JusicProperties jusicProperties;
     private final NeteaseAccountService account;
-    private final QQTrackUrlReq2 qqTrackUrlReq2;
-    private final MailService mailService;
     private final TrackUrlService urls;
     private final AiTrackService aiTracks;
 
-    /**
-     * 网易 cookie 失效告警限流：上次告警的时间戳（毫秒）
-     */
-    private static final java.util.concurrent.atomic.AtomicLong LAST_TRIAL_WARN =
-            new java.util.concurrent.atomic.AtomicLong(0L);
-    /**
-     * 同一失效状态的最小告警间隔：1 小时
-     */
-    private static final long TRIAL_WARN_INTERVAL = 3600_000L;
+    /** 解析点歌请求。网易电台和 AI 只接受曲目 ID，AI 列表也可能引用 QQ 或网易。 */
+    public Music resolvePick(Music request) {
+        String source = request.getSource();
+        String id = request.getId();
+        String quality = request.getQuality();
+        boolean hasId = org.springframework.util.StringUtils.hasText(id);
+        if ("qq".equals(source)) return hasId ? getQQMusicById(id, quality) : getQQMusic(request);
+        if ("wydt".equals(source)) return hasId ? getWYDTMusicById(id, quality) : null;
+        if ("ai".equals(source)) {
+            if (!hasId) return null;
+            if (StringUtils.isQQMusicId(id)) return getQQMusicById(id, quality);
+            if (StringUtils.isWYMusicId(id)) return getWYMusicById(id, quality);
+            return getAIMusic(id);
+        }
+        return hasId ? getWYMusicById(id, quality) : getWYMusic(request);
+    }
+
     public void updateMusicUrl(Music result){
         // 防止选歌的时间超过音乐链接的有效时长
         if (!"ai".equals(result.getSource()) && result.getPickTime() + jusicProperties.getMusicExpireTime() <= System.currentTimeMillis()) {

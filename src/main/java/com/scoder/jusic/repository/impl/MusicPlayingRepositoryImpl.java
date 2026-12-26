@@ -3,10 +3,12 @@ package com.scoder.jusic.repository.impl;
 import com.scoder.jusic.configuration.JusicProperties;
 import com.scoder.jusic.model.Music;
 import com.scoder.jusic.repository.MusicPlayingRepository;
-import com.scoder.jusic.util.RandomUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
+
+import java.util.Arrays;
 
 /**
  * @author H
@@ -14,8 +16,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MusicPlayingRepositoryImpl implements MusicPlayingRepository {
 
-    @Autowired
-    private JusicProperties jusicProperties;
     @Autowired
     private JusicProperties.RedisKeys redisKeys;
     @Autowired
@@ -39,18 +39,17 @@ public class MusicPlayingRepositoryImpl implements MusicPlayingRepository {
                 .rightPopAndLeftPush(redisKeys.getPickList()+houseId, redisKeys.getPlayingList()+houseId);
     }
 
+    // 选择和移动在 Redis 内一起执行，避免空队列取随机数或清空后又推回旧歌曲。
+    private static final DefaultRedisScript<Music> RANDOM_TO_PLAYING = new DefaultRedisScript<>(
+            "local n = redis.call('LLEN', KEYS[1]); if n == 0 then return nil end; " +
+            "local track = redis.call('LINDEX', KEYS[1], math.random(n) - 1); " +
+            "redis.call('LREM', KEYS[1], 1, track); redis.call('LPUSH', KEYS[2], track); return track",
+            Music.class);
+
     @Override
     public Music randomToPlaying(String houseId) {
-        int size = redisTemplate.opsForList()
-                .size(redisKeys.getPickList()+houseId).intValue();
-        if(size == 1){
-            return this.pickToPlaying(houseId);
-        }
-        int index = RandomUtils.getRandNumber(size);
-        Music music =(Music)redisTemplate.opsForList().index(redisKeys.getPickList()+houseId,index);
-        this.leftPush(music,houseId);
-        long count = redisTemplate.opsForList().remove(redisKeys.getPickList()+houseId,1,music);
-        return music;
+        return (Music) redisTemplate.execute(RANDOM_TO_PLAYING, Arrays.asList(
+                redisKeys.getPickList() + houseId, redisKeys.getPlayingList() + houseId));
     }
 
     @Override

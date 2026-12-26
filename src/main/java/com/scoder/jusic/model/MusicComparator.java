@@ -2,32 +2,16 @@ package com.scoder.jusic.model;
 
 import java.util.Comparator;
 
-/**
- * @author alang
- * @create 2020-02-06 1:22
- */
+/** Redis 队尾优先。最近置顶优先，其次按点赞数、较早达到该票数的时间排序。 */
 public class MusicComparator implements Comparator<Music> {
+    private static final Comparator<Music> ORDER = Comparator
+            .comparing(Music::getTopTime, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparingInt(track -> track.getIps() == null ? 0 : track.getIps().size())
+            .thenComparing(Music::getGoodTime, Comparator.nullsFirst(Comparator.reverseOrder()))
+            .thenComparing(Comparator.comparingLong(Music::getPickTime).reversed());
+
     @Override
-    public int compare(Music o1, Music o2) {
-        if(o1.getTopTime() != null && o2.getTopTime() != null){
-            return (int)(o1.getTopTime()-o2.getTopTime());
-        }else if(o1.getTopTime() != null && o2.getTopTime() == null){
-            return 1;
-        }else if(o2.getTopTime() != null && o1.getTopTime() == null){
-            return -1;
-        }else if(o1.getIps().size() == o2.getIps().size()){
-            if(o1.getGoodTime() == null && o2.getGoodTime() == null){
-                return (int)(o2.getPickTime() - o1.getPickTime());
-            }
-            if(o1.getGoodTime() == null){
-                return -1;
-            }
-            if(o2.getGoodTime() == null){
-                return 1;
-            }
-            return (int) (o2.getGoodTime() - o1.getGoodTime());
-        }else{
-            return o1.getIps().size() - o2.getIps().size();
-        }
+    public int compare(Music first, Music second) {
+        return ORDER.compare(first, second);
     }
 }

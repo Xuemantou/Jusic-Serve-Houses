@@ -3,6 +3,8 @@ package com.scoder.jusic.service.music;
 import com.scoder.jusic.common.page.HulkPage;
 import com.scoder.jusic.configuration.JusicProperties;
 import com.scoder.jusic.model.Music;
+import com.scoder.jusic.model.MusicUser;
+import com.scoder.jusic.model.SongList;
 import com.scoder.jusic.repository.*;
 import com.scoder.jusic.service.MailService;
 import com.scoder.jusic.service.MusicService;
@@ -103,5 +105,55 @@ class MusicServicesTest {
         verify(repository).add(new String[]{"manual"}, "room");
         verify(repository, never()).replaceSourceMembers(anyString(), anyString(), any());
         verify(repository, never()).remove(anyString(), anyString());
+    }
+
+    @Test
+    void routesChartsUsersAndPlaylistBrowsingWithoutCallingUnsupportedProviders() {
+        MusicSearchProvider wy = mock(MusicSearchProvider.class);
+        MusicSearchProvider qq = mock(MusicSearchProvider.class);
+        MusicSearchProvider ai = mock(MusicSearchProvider.class);
+        JusicProperties props = new JusicProperties();
+        props.setWyTopUrl("chart");
+        MusicSearchService service = new MusicSearchService(props, wy, qq, ai);
+        HulkPage page = new HulkPage();
+        Music track = new Music();
+        track.setName("*热歌榜");
+        service.search(track, page);
+        verify(wy).playlistTracks("chart", page);
+        track.setSource("qq");
+        service.search(track, page);
+        verify(qq).topTracks(page);
+        track.setSource("wydt");
+        track.setName("radio");
+        service.search(track, page);
+        verify(wy).searchRadioStations(track, page);
+
+        SongList list = new SongList();
+        service.search(list, page);
+        verify(wy).browsePlaylists(page);
+        list.setSource("qq");
+        service.search(list, page);
+        verify(qq).browsePlaylists(page);
+        list.setName("keyword");
+        service.search(list, page);
+        verify(qq).searchPlaylists(list, page);
+        list.setSource("wy");
+        service.search(list, page);
+        verify(wy).searchPlaylists(list, page);
+        list.setSource("qq_user");
+        assertSame(page, service.search(list, page));
+        list.setName("123456789");
+        service.search(list, page);
+        verify(qq).userPlaylists(list, page);
+        list.setSource("wy_user");
+        service.search(list, page);
+        verify(wy).userPlaylists(list, page);
+        list.setSource("wy_userdj");
+        service.search(list, page);
+        verify(wy).userRadioStations(list, page);
+        MusicUser user = new MusicUser();
+        service.search(user, page);
+        verify(wy).searchUsers(user, page);
+        verifyNoMoreInteractions(wy, qq, ai);
     }
 }

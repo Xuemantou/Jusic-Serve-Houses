@@ -25,34 +25,9 @@ public class JusicProperties {
             sessionContainer.remove(houseId);
         }
         public ConcurrentHashMap<String,WebSocketSession> getHouseSession(String houseId){
-            if(sessionContainer.containsKey(houseId)){
-                ConcurrentHashMap<String,WebSocketSession> houseSession = sessionContainer.get(houseId);
-                if(houseSession == null){
-                    houseSession = new ConcurrentHashMap<String,WebSocketSession>();
-                    sessionContainer.put(houseId,houseSession);
-                }
-                return houseSession;
-            }else{
-                ConcurrentHashMap<String,WebSocketSession> houseSession = new ConcurrentHashMap<String,WebSocketSession>();
-                sessionContainer.put(houseId,houseSession);
-                return houseSession;
-            }
+            return sessionContainer.computeIfAbsent(houseId, key -> new ConcurrentHashMap<>());
         }
 
-//        public void put(String sessionId,WebSocketSession session,String houseId){
-//                if(sessionContainer.containsKey(houseId)){
-//                    ConcurrentHashMap<String,WebSocketSession> houseSession = sessionContainer.get(houseId);
-//                    if(houseSession == null){
-//                        houseSession = new ConcurrentHashMap<String,WebSocketSession>();
-//                    }
-//                    houseSession.put(sessionId,session);
-//                    sessionContainer.put(houseId,houseSession);
-//                }else{
-//                    ConcurrentHashMap<String,WebSocketSession> houseSession = new ConcurrentHashMap<String,WebSocketSession>();
-//                    houseSession.put(sessionId,session);
-//                    sessionContainer.put(houseId,houseSession);
-//                }
-//        }
         public Map<String, ConcurrentHashMap<String,WebSocketSession>> get(){
             return sessionContainer;
         }

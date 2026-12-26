@@ -57,4 +57,7 @@ public interface MusicPickRepository {
      */
     List<Music> getPickMusicList(String houseId);
 
+    /** 按 Redis 存储顺序原子替换整条队列，允许空列表。 */
+    Long replace(String houseId, List<Music> tracks);
+
 }

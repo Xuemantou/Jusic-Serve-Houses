@@ -1,7 +1,7 @@
 package com.scoder.jusic.service.music;
 
-import com.scoder.jusic.model.*;
-import com.scoder.jusic.repository.*;
+import com.scoder.jusic.model.Music;
+import com.scoder.jusic.repository.MusicDefaultRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,6 +14,7 @@ public class PlaylistRotationService {
     private final MusicDefaultRepository musicDefaultRepository;
     private final TrackService tracks;
     private final TrackFallbackService fallbackService;
+    private final RoomLocks cycles = new RoomLocks();
 
     /**
      * 默认歌单一次推送最多尝试取几首（含被隔离/已删除的残留）
@@ -28,11 +29,16 @@ public class PlaylistRotationService {
      * 房间歌单不会自动重建，删掉就真的再也播不到了。
      */
     public Music nextFromDefaultPlayList(String houseId, String lastPlayedId) {
-        if (musicDefaultRepository.size(houseId) == 0) {
+        Long size = musicDefaultRepository.size(houseId);
+        if (size == null || size == 0) {
             houseId = "";
         }
         for (int attempt = 0; attempt < MAX_DEFAULT_PICK_ATTEMPTS; attempt++) {
-            String keyword = this.nextDefaultKeyword(houseId, lastPlayedId);
+            String keyword;
+            // 多个空房间同时使用公共歌单，取出与重建必须共用公共歌单的锁。
+            synchronized (cycles.forHouse(houseId)) {
+                keyword = nextDefaultKeyword(houseId, lastPlayedId);
+            }
             if (keyword == null) {
                 return null;
             }

@@ -5,23 +5,18 @@ import com.scoder.jusic.common.page.Page;
 import com.scoder.jusic.configuration.JusicProperties;
 import com.scoder.jusic.model.*;
 import com.scoder.jusic.util.StringUtils;
-import java.util.*;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /** 按请求类型和音源分派搜索。 */
 @Service
 public class MusicSearchService {
     private final JusicProperties jusicProperties;
-    @Qualifier("neteaseSearchProvider")
     private final MusicSearchProvider netease;
-    @Qualifier("qqSearchProvider")
     private final MusicSearchProvider qq;
-    @Qualifier("aiSearchProvider")
     private final MusicSearchProvider ai;
 
-    @Autowired
     public MusicSearchService(JusicProperties jusicProperties,
             @Qualifier("neteaseSearchProvider") MusicSearchProvider netease,
             @Qualifier("qqSearchProvider") MusicSearchProvider qq,

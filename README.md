@@ -10,7 +10,7 @@
 此版本是多房间版，在 jusic-serve 的基础上演进：[Jusic-serve](https://github.com/JumpAlang/Jusic-serve)
 
 * 后端：本项目
-* 前端：[Jusic-ui](https://github.com/JumpAlang/Jusic-ui/tree/jusic-ui-houses)
+* 前端使用 [Jusic-ui 的 `vue3-vuetify3` 分支](https://github.com/Xuemantou/Jusic-ui/tree/vue3-vuetify3)，源自 [原版多房间前端](https://github.com/JumpAlang/Jusic-ui/tree/jusic-ui-houses)。
 * 小程序：[Jusic-mini](https://github.com/JumpAlang/Jusic_mini)
 
 ---
@@ -200,10 +200,54 @@ curl -s "http://localhost:3300/song/urls?id=0039MnYb0qxYhV"
 
 # 从源码构建
 
+## 音乐模块与回归测试
+
+`MusicServiceImpl` 保留原有 Java 接口。新增业务按职责放在 `service/music/` 下。
+
+| 入口 | 职责 |
+| --- | --- |
+| `MusicController` | 播放队列、切歌投票、黑名单及房间播放设置 |
+| `MusicSearchController` | 搜索结果只回给请求者，`MusicSearchService` 按类型选择网易、QQ 或 AI 的 `MusicSearchProvider` |
+| `DefaultPlaylistController` | 管理默认歌单、同步源、同步状态和数量 |
+| `MusicJob` | 检查在线人数和切歌条件，协调 `PlaybackService`、`MusicQueueService` 与 `SkipVoteService` |
+
+客户端继续连接 SockJS `/server`。原有 27 个 `/music/...` 消息映射及 `/topic/music/order` 保持不变。
+`Jusic-ui/src/views/MusicView.vue` 负责页面布局，房间大厅、正在播放、点歌队列位于
+`Jusic-ui/src/components/music/`。房间会话、音频、搜索联动及本地收藏历史分别由
+`useRoomSession`、`useAudioPlayback`、`useMusicSearch`、`useMusicLibrary` 管理。
+
+常规验证可使用 JDK 21。先在项目根目录执行后端测试，再在已安装依赖的前端仓库执行检查。
+
+```bash
+mvn -Dmaven.repo.local=.m2-repo test
+cd Jusic-ui
+npm run verify:music
+npm run verify:theme
+npm run verify:icons
+npm run verify:bililive
+npm run build
+```
+
+真实 Redis 集成测试会启动完整应用并执行房间初始化和退出清理，需单独指定本地空白测试实例的端口。
+例如在一个终端运行 `redis-server --bind 127.0.0.1 --port 16387 --save "" --appendonly no`，
+在另一个终端从项目根目录执行下列命令，结束后停止测试实例。
+
+```bash
+mvn -Dmaven.repo.local=.m2-repo -Djusic.test.redis-port=16387 clean package
+```
+
+同一进程内，队列修改按房间串行执行，取链在队列锁外进行。队列替换与随机移入播放列表使用 Redis Lua 脚本。
+如多个后端实例共享同一房间，进程内的调度及读改写锁无法提供跨实例互斥。
+
 ## 前端 → 后端 jar
 
-前端是独立仓库（本地目录 `Jusic-ui/`，Vue 3 + Vuetify）。它的产物需要先复制进后端资源目录，
-再打包 jar：
+前端是独立仓库（Vue 3 + Vuetify）。首次构建时，在后端项目根目录克隆当前使用的分支。
+
+```bash
+git clone --branch vue3-vuetify3 https://github.com/Xuemantou/Jusic-ui.git Jusic-ui
+```
+
+将前端构建产物复制进后端资源目录，再打包 jar。
 
 ```bash
 cd Jusic-ui
