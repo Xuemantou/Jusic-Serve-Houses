@@ -7,6 +7,7 @@ import com.scoder.jusic.model.*;
 import com.scoder.jusic.util.StringUtils;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /** 按请求类型和音源分派搜索。 */
@@ -14,8 +15,11 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MusicSearchService {
     private final JusicProperties jusicProperties;
+    @Qualifier("neteaseSearchProvider")
     private final MusicSearchProvider netease;
+    @Qualifier("qqSearchProvider")
     private final MusicSearchProvider qq;
+    @Qualifier("aiSearchProvider")
     private final MusicSearchProvider ai;
 
     public HulkPage search(Music music, HulkPage page) {
